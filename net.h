@@ -29,6 +29,13 @@
 #define NET_DEVICE_STATE(x) (NET_DEVICE_IS_UP(x) ? "UP" : "DOWN")
 
 /*
+ * NOTE: use same value as the Ethernet types
+ */
+#define NET_PROTOCOL_TYPE_IP   0x0800
+#define NET_PROTOCOL_TYPE_ARP  0x0806
+#define NTT_PROTOCOL_TYPE_IPV6 0x86dd
+
+/*
  * ネットワークデバイスの構造体
  */
 struct net_device {
@@ -58,6 +65,8 @@ struct net_device_ops {
                 size_t len, const void *dst);
 };
 
+typedef void (*net_protocol_handler_t)(const uint8_t *data, size_t len, struct net_device *dev);
+
 /*
  * 関数のプロトタイプ宣言
  */
@@ -65,6 +74,9 @@ extern struct net_device *net_device_alloc(void);
 extern int net_device_register(struct net_device *dev);
 extern int net_device_output(struct net_device *dev, uint16_t type,
                              const uint8_t *data, size_t len, const void *dst);
+
+extern int
+net_protocol_register(uint16_t type, net_protocol_handler_t handler);
 
 extern int net_input(uint16_t type, const uint8_t *data, size_t len,
                      struct net_device *dev);

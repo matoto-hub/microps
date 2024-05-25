@@ -7,12 +7,19 @@
 #include "net.h"
 #include "util.h"
 
+struct net_protocol {
+    struct net_protocol *next;
+    uint16_t type;
+    net_protocol_handler_t handler;
+};
+
 /*
  * NOTE: if you want to add/delete the entries after net_run(),
  *       you need to protect these lists with a lock.
  */
 /*ネットワークデバイスの構造体のポインタ変数宣言*/
 static struct net_device *devices;
+static struct net_protocol *protocols;
 
 /*
  * ネットワークデバイス構造体のメモリ確保
@@ -127,6 +134,14 @@ int net_device_output(struct net_device *dev, uint16_t type,
     return -1;
   }
   return 0;
+}
+
+/*
+ * NOTE: must not be call after net_run()
+ */
+int
+net_protocol_register(uint16_t type, net_protocol_handler_t handler)
+{
 }
 
 /*
