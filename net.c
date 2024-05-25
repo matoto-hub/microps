@@ -97,6 +97,11 @@ int net_device_output(struct net_device *dev, uint16_t type,
   return 0;
 }
 
+int
+net_input(uint16_t type, const uint8_t *data, size_t len, struct net_device *dev)
+{
+}
+
 /*
  *プロトコルスタックの初期化
  */
