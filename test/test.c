@@ -4,6 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "driver/loopback.h"
 #include "net.h"
 #include "util.h"
 
@@ -19,7 +20,7 @@ static struct net_device *dev;
 /*
  * ダミーデバイス登録
  */
-struct net_device *dummy_init(void) {
+/*struct net_device *dummy_init(void) {
   struct net_device *dev;
 
   // メモリ確保
@@ -32,8 +33,8 @@ struct net_device *dummy_init(void) {
   // ダミーデバイスの情報設定
   dev->type = NET_DEVICE_TYPE_DUMMY;
   dev->mtu = 128;
-  dev->hlen = 0; /*no header*/
-  dev->alen = 0; /*no address*/
+  dev->hlen = 0; //no header
+  dev->alen = 0; //no address
 
   // デバイスの登録
   if (net_device_register(dev) == -1) {
@@ -43,6 +44,7 @@ struct net_device *dummy_init(void) {
   infof("success, dev=%s", dev->name);
   return dev;
 }
+*/
 
 /*
  * シグナルハンドラ
@@ -75,10 +77,10 @@ static int setup(void) {
     return -1;
   }
 
-  // ダミーデバイスの登録
-  dev = dummy_init();
+  // ループバックデバイスの初期化・登録
+  dev = loopback_init();
   if (!dev) {
-    errorf("dummy_init()failure");
+    errorf("loopback_init()failure");
     return -1;
   }
 

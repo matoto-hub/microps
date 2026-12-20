@@ -4,25 +4,33 @@
 #include <stddef.h>
 #include <stdint.h>
 
+// ネットワークインターフェース名のサイズ
 #ifndef IFNAMSIZ
 #define IFNAMSIZ 16
 #endif
 
+// デバイスの種類
 #define NET_DEVICE_TYPE_DUMMY 0x0000
 #define NET_DEVICE_TYPE_LOOPBACK 0x0001
 #define NET_DEVICE_TYPE_ETHERNET 0x0002
 
+// デバイスのフラグ
 #define NET_DEVICE_FLAG_UP 0x0001
 #define NET_DEVICE_FLAG_LOOPBACK 0x0010
 #define NET_DEVICE_FLAG_BROADCAST 0x0020
 #define NET_DEVICE_FLAG_P2P 0x0040
 #define NET_DEVICE_FLAG_NEED_ARP 0x0100
 
+// デバイスのアドレスのサイズ
 #define NET_DEVICE_ADDR_LEN 16
 
+// デバイスの状態確認
 #define NET_DEVICE_IS_UP(x) ((x)->flags & NET_DEVICE_FLAG_UP)
 #define NET_DEVICE_STATE(x) (NET_DEVICE_IS_UP(x) ? "UP" : "DOWN")
 
+/*
+ * ネットワークデバイスの構造体
+ */
 struct net_device {
   struct net_device *next;
   unsigned int index;
@@ -34,21 +42,32 @@ struct net_device {
   uint16_t alen;
   uint8_t addr[NET_DEVICE_ADDR_LEN];
   uint8_t broadcast[NET_DEVICE_ADDR_LEN];
+  // 制御ルーチンのアドレス構造体のポインタ
+  struct net_device_ops *ops;
+  // デバイス固有のデータのポインタ
+  void *priv;
 };
 
+/*
+ * デバイスドライバの制御ルーチン(関数)のアドレスを入れる構造体
+ */
 struct net_device_ops {
-    int (*open)(struct net_device *dev);
-    int (*close)(struct net_device *dev);
-    int (*output)(struct net_device *dev, uint16_t type, const uint8_t *data, size_t len, const void *dst);
+  int (*open)(struct net_device *dev);
+  int (*close)(struct net_device *dev);
+  int (*output)(struct net_device *dev, uint16_t type, const uint8_t *data,
+                size_t len, const void *dst);
 };
 
+/*
+ * 関数のプロトタイプ宣言
+ */
 extern struct net_device *net_device_alloc(void);
 extern int net_device_register(struct net_device *dev);
 extern int net_device_output(struct net_device *dev, uint16_t type,
                              const uint8_t *data, size_t len, const void *dst);
 
-extern int
-net_input(uint16_t type, const uint8_t *data, size_t len, struct net_device *dev);
+extern int net_input(uint16_t type, const uint8_t *data, size_t len,
+                     struct net_device *dev);
 
 extern int net_init(void);
 extern int net_run(void);

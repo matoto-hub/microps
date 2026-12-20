@@ -50,10 +50,21 @@ int net_device_register(struct net_device *dev) {
  */
 static int net_device_open(struct net_device *dev) {
   infof("dev=%s", dev->name);
+  // 起動フラグ確認
   if (NET_DEVICE_IS_UP(dev)) {
     errorf("already opened,dev=%s", dev->name);
     return -1;
   }
+
+  // デバイスの起動
+  if (dev->ops->open) {
+    if (dev->ops->open(dev) == -1) {
+      errorf("failure,dev=%s", dev->name);
+      return -1;
+    }
+  }
+
+  // 起動フラグを立てる
   dev->flags |= NET_DEVICE_FLAG_UP;
 
   return 0;
@@ -64,18 +75,29 @@ static int net_device_open(struct net_device *dev) {
  */
 static int net_device_close(struct net_device *dev) {
   infof("dev=%s", dev->name);
+  // 停止フラグ確認
   if (!NET_DEVICE_IS_UP(dev)) {
     errorf("not open, dev=%s", dev->name);
     return -1;
   }
+
+  // デバイスの停止
+  if (dev->ops->close) {
+    if (dev->ops->close(dev) == -1) {
+      errorf("not open,dev=%s", dev->name);
+      return -1;
+    }
+  }
+
+  // 起動フラグを下げる
   dev->flags &= ~NET_DEVICE_FLAG_UP;
   return 0;
 }
 
 /*
- * ネットワークデバイスへデータを出力する
+ * プロトコルスタックからネットワークデバイスへデータを出力する
+ * (使用するデバイス、プロトコル、データのアドレス、データのサイズ、宛先アドレス)
  */
-// (使用するデバイス、プロトコル、データのアドレス、データのサイズ、宛先アドレス)
 int net_device_output(struct net_device *dev, uint16_t type,
                       const uint8_t *data, size_t len, const void *dst) {
 
@@ -94,12 +116,28 @@ int net_device_output(struct net_device *dev, uint16_t type,
     errorf("too long,dev=%s,mtu=%u,len=%zu", dev->name, dev->mtu, len);
     return -1;
   }
+
+  // データの出力
+  if (!dev->ops->output) {
+    errorf("output callback function is not set,dev=%s", dev->name);
+    return -1;
+  }
+  if (dev->ops->output(dev, type, data, len, dst) == -1) {
+    errorf("failure,dev=%s,len=%zu", dev->name, len);
+    return -1;
+  }
   return 0;
 }
 
-int
-net_input(uint16_t type, const uint8_t *data, size_t len, struct net_device *dev)
-{
+/*
+ * ネットワークデバイスからプロトコルスタックへデータの入力
+ * 入力パケットの(プロトコル、バイト列、長さ、入力を行うデバイスのポインタ)
+ */
+int net_input(uint16_t type, const uint8_t *data, size_t len,
+              struct net_device *dev) {
+  debugf("dev=%s,type=0x%04x,len=%zu", dev->name, type, len);
+  debugdump(data, len);
+  return 0;
 }
 
 /*
