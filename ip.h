@@ -15,30 +15,33 @@
 #define IP_ADDR_LEN 4
 #define IP_ADDR_STR_LEN 16 /* "ddd.ddd.ddd.ddd\0" */
 
+// IPアドレスの型の指定
 typedef uint32_t ip_addr_t;
 
+/*
+ * IPヘッダ構造体
+ */
 struct ip_hdr {
-    uint8_t vhl;
-    uint8_t tos;
-    uint16_t total;
-    uint16_t id;
-    uint16_t offset;
-    uint8_t ttl;
-    uint8_t protocol;
-    uint16_t sum;
-    ip_addr_t src;
-    ip_addr_t dst;
+  // IPバージョン（4ビット）とヘッダ長（4ビット）をまとめて1つの8ビット
+  uint8_t vhl;
+  uint8_t tos;
+  uint16_t total;
+  uint16_t id;
+  // フラグ（3ビット）とフラグメントオフセット（13ビット）をまとめて1つの16ビット
+  uint16_t offset;
+  uint8_t ttl;
+  uint8_t protocol;
+  uint16_t sum;
+  ip_addr_t src;
+  ip_addr_t dst;
 };
 
 extern const ip_addr_t IP_ADDR_ANY;
 extern const ip_addr_t IP_ADDR_BROADCAST;
 
-extern int
-ip_addr_pton(const char *p, ip_addr_t *n);
-extern char *
-ip_addr_ntop(ip_addr_t n, char *p, size_t size);
+extern int ip_addr_pton(const char *p, ip_addr_t *n);
+extern char *ip_addr_ntop(ip_addr_t n, char *p, size_t size);
 
-extern int
-ip_init(void);
+extern int ip_init(void);
 
 #endif
