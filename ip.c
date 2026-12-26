@@ -21,6 +21,7 @@ const ip_addr_t IP_ADDR_BROADCAST = 0xffffffff; /* 255.255.255.255 */
 /*
  * NOTE: if you want to add/delete the entries after net_run(),
  *       you need to protect these lists with a mutex.
+ *       IPv4インターフェースの連結リストの先頭
  */
 static struct ip_iface *ifaces;
 
@@ -81,22 +82,87 @@ char *ip_addr_ntop(ip_addr_t n, char *p, size_t size) {
   return p;
 }
 
-struct ip_iface *
-ip_iface_alloc(const char *unicast, const char *netmask)
-{
+/*
+ * IPインターフェイスの割当
+ * (IPアドレス,サブネットマスク)
+ */
+struct ip_iface *ip_iface_alloc(const char *unicast, const char *netmask) {
+  struct ip_iface *iface;
+
+  // メモリの確保
+  iface = memory_alloc(sizeof(*iface));
+  if (!iface) {
+    errorf("memory_alloc()failure");
+    return NULL;
+  }
+
+  // ファミリの設定
+  NET_IFACE(iface)->family = NET_IFACE_FAMILY_IP;
+
+  // ユニキャストIPアドレスをバイナリにして設定
+  if (ip_addr_pton(unicast, &(iface->unicast)) == -1) {
+    errorf("ip_addr_pton()failure,addr=%s", unicast);
+    memory_free(iface);
+    return NULL;
+  }
+
+  // サブネットマスクをバイナリにして設定
+  if (ip_addr_pton(netmask, &iface->netmask) == -1) {
+    errorf("ip_addr_pton()failure,addr=%s", netmask);
+    memory_free(iface);
+    return NULL;
+  }
+
+  // ブロードキャストアドレスの計算,設定
+  iface->broadcast = (iface->unicast & iface->netmask) | ~iface->netmask;
+  return iface;
 }
 
 /*
  * NOTE: must not be call after net_run()
+ * IPインターフェイス登録
+ * (登録先のネットワークデバイス,登録したいIPインターフェイス)
  */
-int
-ip_iface_register(struct net_device *dev, struct ip_iface *iface)
-{
+int ip_iface_register(struct net_device *dev, struct ip_iface *iface) {
+
+  char addr1[IP_ADDR_STR_LEN];
+  char addr2[IP_ADDR_STR_LEN];
+  char addr3[IP_ADDR_STR_LEN];
+
+  // IPインターフェースの情報を文字列に戻してログ出力
+  infof("dev=%s,%s,%s,%s", dev->name,
+        ip_addr_ntop(iface->unicast, addr1, sizeof(addr1)),
+        ip_addr_ntop(iface->netmask, addr2, sizeof(addr2)),
+        ip_addr_ntop(iface->broadcast, addr3, sizeof(addr3)));
+
+  // ネットワークデバイスに紐づける
+  if (net_device_add_iface(dev, NET_IFACE(iface)) == -1) {
+    errorf("net_device_add_iface()failure");
+    return -1;
+  }
+
+  // IPモジュールの連結リストに登録する
+  iface->next = ifaces;
+  ifaces = iface;
+
+  return 0;
 }
 
-struct ip_iface *
-ip_iface_select(ip_addr_t addr)
-{
+/*
+ * IPインターフェイスの検索
+ * (検索したいIPv4アドレスのバイナリ値)
+ */
+struct ip_iface *ip_iface_select(ip_addr_t addr) {
+  struct ip_iface *entry;
+
+  for (entry = ifaces; entry; entry = entry->next) {
+    if (entry->unicast == addr) {
+      break;
+    }
+  }
+
+  // 見つけたIPインターフェースの構造体のアドレスを返す
+  return entry;
 }
 
 /*
@@ -165,6 +231,8 @@ static void ip_input(const uint8_t *data, size_t len, struct net_device *dev) {
   struct ip_hdr *hdr;
   uint8_t v;
   uint16_t hlen, total, offset;
+  struct ip_iface *iface;
+  char addr[IP_ADDR_STR_LEN];
 
   // ダンプ
   debugf("dev=%s,len=%zu", dev->name, len);
@@ -210,6 +278,21 @@ static void ip_input(const uint8_t *data, size_t len, struct net_device *dev) {
     errorf("fragments does not support");
     return;
   }
+
+  iface = (struct ip_iface *)net_device_get_iface(dev, NET_IFACE_FAMILY_IP);
+
+  if (!iface) {
+    /*ignore*/
+    return;
+  }
+  if (hdr->dst != iface->unicast) {
+    if (hdr->dst != iface->broadcast && hdr->dst != IP_ADDR_BROADCAST) {
+      /*ignore:for other host*/
+      return;
+    }
+  }
+  debugf("permit,dev=%s,iface=%s", dev->name,
+         ip_addr_ntop(iface->unicast, addr, sizeof(addr)));
 
   ip_print(data, total);
 }

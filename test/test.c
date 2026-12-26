@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include "driver/loopback.h"
+#include "ip.h"
 #include "net.h"
 #include "util.h"
 
@@ -18,35 +19,6 @@ static volatile sig_atomic_t terminate;
 static struct net_device *dev;
 
 /*
- * ダミーデバイス登録
- */
-/*struct net_device *dummy_init(void) {
-  struct net_device *dev;
-
-  // メモリ確保
-  dev = net_device_alloc();
-  if (!dev) {
-    errorf("net_device_alloc()failure");
-    return NULL;
-  }
-
-  // ダミーデバイスの情報設定
-  dev->type = NET_DEVICE_TYPE_DUMMY;
-  dev->mtu = 128;
-  dev->hlen = 0; //no header
-  dev->alen = 0; //no address
-
-  // デバイスの登録
-  if (net_device_register(dev) == -1) {
-    errorf("net_device_register()failure");
-    return NULL;
-  }
-  infof("success, dev=%s", dev->name);
-  return dev;
-}
-*/
-
-/*
  * シグナルハンドラ
  */
 static void on_signal(int signum) {
@@ -58,8 +30,8 @@ static void on_signal(int signum) {
  * プロトコルスタックの初期化、起動、Crtl+Cの判定
  */
 static int setup(void) {
-  // シグナル設定用の構造体
-  struct sigaction sa = {0};
+  struct sigaction sa = {0}; // シグナル設定用の構造体
+  struct ip_iface *iface;    // IPインターフェイス用の構造体
 
   // シグナル受信時に実行するon_signal関数の登録
   sa.sa_handler = on_signal;
@@ -84,7 +56,20 @@ static int setup(void) {
     return -1;
   }
 
-  // 起動
+  // IPインターフェイスの割当
+  iface = ip_iface_alloc(LOOPBACK_IP_ADDR, LOOPBACK_NETMASK);
+  if (!iface) {
+    errorf("ip_iface_alloc()failure");
+    return -1;
+  }
+
+  // IPインターフェイスの紐づけ
+  if (ip_iface_register(dev, iface) == -1) {
+    errorf("ip_iface_register()failure");
+    return -1;
+  }
+
+  // プロトコルスタックの起動
   if (net_run() == -1) {
     errorf("net_run() failure");
     return -1;
